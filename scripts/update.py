@@ -39,7 +39,7 @@ THEMES = {
 # Units are the same on both; `scale` turns them into pixels.
 # `gap` is the space above a section title, `after` runs from the title to its first row.
 SIZES = {
-    "": dict(scale=0.93, row=26, gap=14, after=24, width=454, chars=60),
+    "": dict(scale=0.93, row=21.5, gap=16.25, after=26.25, width=454, chars=60),
     "-phone": dict(scale=0.82, row=30, gap=22, after=24, width=350, chars=46),
 }
 
@@ -164,6 +164,19 @@ def picture(name, alt, draw):
             f'alt="{escape(alt)}" align="top"></picture>')
 
 
+def lift(size):
+    """How far a row moves up so its icon, text and underline stay inside a short row."""
+    return min((size["row"] - 16) / 2, size["row"] - 18.05, 5) - 5
+
+
+def line(name, alt, draw):
+    """One row of content. draw(theme, size) returns (svg body, width)."""
+    def shifted(c, s):
+        body, width = draw(c, s)
+        return f'<g transform="translate(0,{lift(s):.2f})">{body}</g>', width, s["row"]
+    return picture(name, alt, shifted)
+
+
 def anchor(url, content):
     return f'<a href="{escape(url)}">{content}</a>'
 
@@ -183,15 +196,15 @@ def building():
     rows = [title("building", "tools", "Building", first=True)]
     for n, (icon_name, name, width, label, url) in enumerate(BUILDING, 1):
         if not url:
-            rows.append(picture(f"building-{n}", label, lambda c, s: (
-                icon(icon_name, c["text"]) + text(26, 18, label, c["text"]), s["width"], s["row"])))
+            rows.append(line(f"building-{n}", label, lambda c, s: (
+                icon(icon_name, c["text"]) + text(26, 18, label, c["text"]), s["width"])))
             continue
         rows.append(
-            picture(f"building-{n}-icon", "", lambda c, s: (icon(icon_name, c["text"]), 26, s["row"]))
-            + anchor(url, picture(f"building-{n}-name", name, lambda c, s: (
-                link_text(name, width, c["strong"]), width, s["row"])))
-            + picture(f"building-{n}-text", ": " + label, lambda c, s: (
-                text(0, 18, ": " + label, c["text"]), 350 - 26 - width, s["row"])))
+            line(f"building-{n}-icon", "", lambda c, s: (icon(icon_name, c["text"]), 26))
+            + anchor(url, line(f"building-{n}-name", name, lambda c, s: (
+                link_text(name, width, c["strong"]), width)))
+            + line(f"building-{n}-text", ": " + label, lambda c, s: (
+                text(0, 18, ": " + label, c["text"]), 350 - 26 - width)))
     return rows
 
 
@@ -223,7 +236,7 @@ def activity(d):
         body = title_body(c, "graph", "Activity", s["gap"])
         top = s["gap"] + s["after"]
         for n, column in enumerate(columns):
-            body += "".join(cell(item, n * 241, top + k * s["row"], c) for k, item in enumerate(column))
+            body += "".join(cell(item, n * 241, top + lift(s) + k * s["row"], c) for k, item in enumerate(column))
         return body, s["width"], top + len(columns[0]) * s["row"]
 
     alt = "Activity: " + ", ".join(item[1] for item in left + right[1:])
@@ -233,19 +246,19 @@ def activity(d):
 def pull_requests(pulls):
     rows = [title("pulls", "git-pull-request", "Pull requests")]
     for n, (name, url, state) in enumerate(pulls, 1):
-        rows.append(anchor(url, picture(f"pull-{n}", f"{name} ({state})", lambda c, s: (
+        rows.append(anchor(url, line(f"pull-{n}", f"{name} ({state})", lambda c, s: (
             icon("git-merge" if state == "merged" else "git-pull-request", c[state])
-            + text(26, 18, shorten(name, s["chars"]), c["text"]), s["width"], s["row"]))))
+            + text(26, 18, shorten(name, s["chars"]), c["text"]), s["width"]))))
     return rows
 
 
 def links():
-    slash = picture("slash", "/", lambda c, s: (
-        text(10, 18, "/", c["text"], ' text-anchor="middle"'), 20, s["row"]))
-    row = slash.join(anchor(url, picture(f"link-{name.lower()}", name, lambda c, s: (
-        link_text(name, width, c["strong"]), width, s["row"]))) for name, width, url in LINKS)
+    slash = line("slash", "/", lambda c, s: (
+        text(10, 18, "/", c["text"], ' text-anchor="middle"'), 20))
+    row = slash.join(anchor(url, line(f"link-{name.lower()}", name, lambda c, s: (
+        link_text(name, width, c["strong"]), width))) for name, width, url in LINKS)
     return [title("links", "comment-discussion", "Links"),
-            picture("links-icon", "", lambda c, s: (icon("mention", c["text"]), 26, s["row"])) + row]
+            line("links-icon", "", lambda c, s: (icon("mention", c["text"]), 26)) + row]
 
 
 def main():
@@ -253,7 +266,9 @@ def main():
     (ROOT / "assets").mkdir(exist_ok=True)
     rows = building() + activity(data) + pull_requests(data["pulls"]) + links()
     (ROOT / "README.md").write_text(
-        "<!-- Made by scripts/update.py. Edit that file, not this one. -->\n<p>" + "<br>\n".join(rows) + "</p>\n")
+        "<!-- Made by scripts/update.py. Edit that file, not this one. -->\n"
+        # <sub> has no line height on GitHub, so rows can sit closer than 24px.
+        "<div><sub><div>" + "<br>\n".join(rows) + "</div></sub></div>\n")
     print(json.dumps(data, indent=1))
 
 
