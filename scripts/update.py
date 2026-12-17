@@ -38,7 +38,7 @@ THEMES = {
 }
 # Units are the same on both; `scale` turns them into pixels.
 SIZES = {
-    "": dict(scale=1.1, row=27, width=454, chars=60),
+    "": dict(scale=0.93, row=27, width=454, chars=60),
     "-phone": dict(scale=0.82, row=30, width=350, chars=46),
 }
 
