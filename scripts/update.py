@@ -37,9 +37,10 @@ THEMES = {
                   days=["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"]),
 }
 # Units are the same on both; `scale` turns them into pixels.
+# `gap` is the space above a section title, `after` runs from the title to its first row.
 SIZES = {
-    "": dict(scale=0.93, row=27, width=454, chars=60),
-    "-phone": dict(scale=0.82, row=30, width=350, chars=46),
+    "": dict(scale=0.93, row=26, gap=14, after=24, width=454, chars=60),
+    "-phone": dict(scale=0.82, row=30, gap=22, after=24, width=350, chars=46),
 }
 
 
@@ -171,12 +172,15 @@ def title_body(colors, icon_name, label, top):
     return icon(icon_name, colors["title"], top + 1) + text(26, top + 15, label, colors["title"], ' font-size="16"')
 
 
-def title(name, icon_name, label, gap=22):
-    return picture(name, label, lambda c, s: (title_body(c, icon_name, label, gap), s["width"], gap + 24))
+def title(name, icon_name, label, first=False):
+    def draw(c, s):
+        gap = 0 if first else s["gap"]
+        return title_body(c, icon_name, label, gap), s["width"], gap + s["after"]
+    return picture(name, label, draw)
 
 
 def building():
-    rows = [title("building", "tools", "Building", gap=0)]
+    rows = [title("building", "tools", "Building", first=True)]
     for n, (icon_name, name, width, label, url) in enumerate(BUILDING, 1):
         if not url:
             rows.append(picture(f"building-{n}", label, lambda c, s: (
@@ -216,10 +220,11 @@ def activity(d):
     def draw(c, s):
         # Two columns on desktop; on phones the text would be too small, so one.
         columns = [left, right] if s["width"] > 400 else [[None] + left + right[1:]]
-        body = title_body(c, "graph", "Activity", 22)
+        body = title_body(c, "graph", "Activity", s["gap"])
+        top = s["gap"] + s["after"]
         for n, column in enumerate(columns):
-            body += "".join(cell(item, n * 241, 46 + k * s["row"], c) for k, item in enumerate(column))
-        return body, s["width"], 46 + len(columns[0]) * s["row"]
+            body += "".join(cell(item, n * 241, top + k * s["row"], c) for k, item in enumerate(column))
+        return body, s["width"], top + len(columns[0]) * s["row"]
 
     alt = "Activity: " + ", ".join(item[1] for item in left + right[1:])
     return [picture("activity", alt, draw)]
